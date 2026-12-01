@@ -4,6 +4,8 @@
   const D = window.NeoData;
   const E = window.NeoEngine;
   const S = window.NeoSfx;
+  const P = window.NeoPix;
+  const M = window.NeoBgm;
   const { CLASSES, SKILLS, STATUS, RELICS, ITEMS, ROOMS, UPGRADES } = D;
 
   const app = document.getElementById('app');
@@ -16,15 +18,17 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* noop */ } },
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* noop */ } },
   };
-  const DEFAULT_META = { souls: 0, upgrades: {}, best: 0, clears: 0, runs: 0, maxAsc: 0, kills: 0, settings: { sound: true, speed: 1 } };
+  const DEFAULT_META = { souls: 0, upgrades: {}, best: 0, clears: 0, runs: 0, maxAsc: 0, kills: 0, settings: { sound: true, bgm: true, speed: 1 } };
   let meta = Object.assign({}, DEFAULT_META, store.get('neo_meta', {}));
   meta.upgrades = meta.upgrades || {};
-  meta.settings = Object.assign({ sound: true, speed: 1 }, meta.settings || {});
+  meta.settings = Object.assign({ sound: true, bgm: true, speed: 1 }, meta.settings || {});
   let run = store.get('neo_run', null);
   if (run && run.v !== 1) run = null;
   let B = null; // 戦闘中の状態
   let busy = false;
   S.setEnabled(meta.settings.sound);
+  if (M) M.setEnabled(meta.settings.bgm);
+  P.installFrames();
 
   const saveMeta = () => store.set('neo_meta', meta);
   const saveRun = () => {
@@ -39,7 +43,7 @@
   const $ = (id) => document.getElementById(id);
 
   function show(html, cls) {
-    app.innerHTML = `<div class="screen ${cls || ''}">${html}</div>`;
+    app.innerHTML = P.pix(`<div class="screen ${cls || ''}">${html}</div>`);
     app.scrollTop = 0;
   }
 
@@ -47,7 +51,15 @@
     const t = E.tierOf(Math.max(1, floor));
     return [null, { name: '第一層・獣の洞窟', key: 'z1' }, { name: '第二層・亡者の墓所', key: 'z2' }, { name: '第三層・竜の頂', key: 'z3' }][t];
   }
-  function setZone(floor) { document.body.dataset.zone = floor ? zoneOf(floor).key : 'title'; }
+  const bgEl = document.getElementById('bg');
+  function setZone(floor) {
+    const z = floor ? zoneOf(floor).key : 'title';
+    if (document.body.dataset.zone === z && bgEl.style.backgroundImage) return;
+    document.body.dataset.zone = z;
+    bgEl.style.backgroundImage = `url(${P.bg(z)})`;
+  }
+  const clsSpr = (id, px) => P.sprite(id, px || 2);
+  function music(name) { if (M) M.play(name); }
 
   function bar(kind, v, max) {
     const pct = Math.max(0, Math.min(100, (v / max) * 100));
@@ -59,7 +71,7 @@
     if (old) old.remove();
     const t = document.createElement('div');
     t.className = 'toast';
-    t.innerHTML = nl2br(text);
+    t.innerHTML = P.pix(nl2br(text));
     document.body.appendChild(t);
     setTimeout(() => t.classList.add('out'), ms || 2000);
     setTimeout(() => t.remove(), (ms || 2000) + 400);
@@ -69,7 +81,7 @@
     closeModal();
     const m = document.createElement('div');
     m.className = 'modal ' + (cls || '');
-    m.innerHTML = `<div class="modal-bg" data-act="closeModal"></div><div class="modal-card">${html}</div>`;
+    m.innerHTML = `<div class="modal-bg" data-act="closeModal"></div><div class="modal-card">${P.pix(html)}</div>`;
     modalRoot.appendChild(m);
     requestAnimationFrame(() => m.classList.add('in'));
     return m;
@@ -120,6 +132,7 @@
   // ───────── タイトル
   function renderTitle() {
     setZone(0);
+    music('title');
     B = null;
     const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
     const standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
@@ -130,17 +143,17 @@
           <h1>ネオクエスト</h1>
           <div class="logo-tag">― 深淵の塔 ―</div>
         </div>
-        <img class="title-emblem" src="icons/icon-512.png" alt="">
+        <div class="heroes">${clsSpr('knight', 4)}${clsSpr('mage', 4)}${clsSpr('rogue', 4)}</div>
         <div class="title-btns">
-          ${run ? `<button class="btn primary big" data-act="continue">▶ つづきから<small>${CLASSES[run.cls].icon} ${CLASSES[run.cls].name} Lv${run.level}・${run.floor}F</small></button>` : ''}
-          <button class="btn ${run ? '' : 'primary'} big" data-act="newGame">⚔️ 新しく挑む</button>
+          ${run ? `<button class="btn primary big" data-act="continue">つづきから<small>${CLASSES[run.cls].name} Lv${run.level}・${run.floor}F</small></button>` : ''}
+          <button class="btn ${run ? '' : 'primary'} big" data-act="newGame">あたらしく挑む</button>
           <div class="row2">
-            <button class="btn" data-act="upgrades">✨ 祝福<small>魂 ${meta.souls}</small></button>
-            <button class="btn" data-act="help">📖 遊び方</button>
+            <button class="btn" data-act="upgrades">祝福<small>👻 ${meta.souls}</small></button>
+            <button class="btn" data-act="help">遊び方</button>
           </div>
-          <button class="btn ghost" data-act="settings">⚙️ 設定・記録</button>
+          <button class="btn ghost" data-act="settings">設定・記録</button>
         </div>
-        ${isIOS && !standalone ? `<div class="install-hint">📲 Safariの<b>共有ボタン</b>→<b>「ホーム画面に追加」</b>で<br>全画面アプリとして遊べます（オフライン対応）</div>` : ''}
+        ${isIOS && !standalone ? `<div class="install-hint">Safariの<b>共有ボタン</b>→<b>「ホーム画面に追加」</b>で<br>全画面アプリとして遊べます（オフライン対応）</div>` : ''}
         <div class="records">最高到達 ${meta.best}F ・ 制覇 ${meta.clears}回 ・ 挑戦 ${meta.runs}回</div>
       </div>`, 'title');
   }
@@ -152,7 +165,7 @@
     const cards = Object.keys(CLASSES).map((id) => {
       const c = CLASSES[id];
       return `<button class="cls-card ${sel.cls === id ? 'on' : ''}" data-act="pickCls" data-arg="${id}" style="--c:${c.color}">
-        <div class="cls-ic">${c.icon}</div>
+        <div class="cls-ic">${clsSpr(id, 4)}</div>
         <div class="cls-body">
           <div class="cls-name">${c.name}</div>
           <div class="cls-desc">${c.desc}</div>
@@ -168,7 +181,7 @@
       ascHtml = `<div class="asc"><div class="asc-label">深度 <small>（数値が高いほど敵が強く、魂が多い）</small></div><div class="asc-row">${btns.join('')}</div></div>`;
     }
     show(`
-      <header class="simple-head"><button class="icon-btn" data-act="toTitle">←</button><h2>職業を選べ</h2><span></span></header>
+      <header class="simple-head"><button class="icon-btn" data-act="toTitle">◀</button><h2>職業を選べ</h2><span></span></header>
       <div class="cls-list">${cards}</div>
       ${ascHtml}
       <div class="sticky-bottom"><button class="btn primary big" data-act="startRun">塔へ挑む</button></div>
@@ -180,10 +193,10 @@
     const c = CLASSES[run.cls];
     return `<header class="hud">
       <button class="hud-l" data-act="sheet">
-        <span class="hud-ic">${c.icon}</span>
+        <span class="hud-ic">${clsSpr(run.cls, 2)}</span>
         <span class="hud-mid"><span class="hud-name">${c.name}<small>Lv${run.level}</small></span>${bar('hp', run.hp, run.base.maxHp)}</span>
       </button>
-      <div class="hud-r"><div class="gold">🪙 ${run.gold}</div><div class="floor-badge">${run.floor}F</div></div>
+      <div class="hud-r"><div class="gold">🪙${run.gold}</div><div class="floor-badge">${run.floor}F</div></div>
     </header>`;
   }
   function relicRow() {
@@ -195,6 +208,7 @@
     B = null;
     const next = run.floor + 1;
     setZone(next);
+    music('map');
     const tower = [];
     for (let f = E.MAX_FLOOR; f >= 1; f--) {
       const boss = E.BOSS_FLOORS.includes(f);
@@ -205,21 +219,21 @@
     const cards = run.choices.map((t, i) => {
       const r = ROOMS[t];
       return `<button class="choice k-${t}" data-act="room" data-arg="${i}" style="animation-delay:${i * 70}ms">
-        <span class="ch-ic">${r.icon}</span><span class="ch-txt"><b>${r.name}</b><small>${r.desc}</small></span><span class="ch-go">›</span></button>`;
+        <span class="ch-ic">${r.icon}</span><span class="ch-txt"><b>${r.name}</b><small>${r.desc}</small></span><span class="ch-go">▶</span></button>`;
     }).join('');
     show(`${hud()}
       <div class="map-body">
         <div class="tower-col"><div class="tower">${tower.join('')}</div></div>
         <div class="map-main">
           <div class="zone-name">${zoneOf(next).name}</div>
-          <h2 class="pick-title">${next}F<small>進む道を選べ</small></h2>
+          <h2 class="pick-title"><span class="fl">${next}F</span><small>進む道を選べ</small></h2>
           <div class="choices">${cards}</div>
           ${relicRow()}
         </div>
       </div>
       <div class="bottom-bar">
-        <button class="btn ghost" data-act="sheet">🎒 ステータス</button>
-        <button class="btn ghost" data-act="runMenu">⚙️ メニュー</button>
+        <button class="btn" data-act="sheet">ステータス</button>
+        <button class="btn ghost" data-act="runMenu">メニュー</button>
       </div>`, 'map');
   }
 
@@ -242,8 +256,8 @@
     }).join('') || '<div class="empty">なし</div>';
     const hp = B ? B.p.hp : run.hp;
     modal(`
-      <div class="sheet-head"><span class="big-ic">${CLASSES[run.cls].icon}</span><div><b>${CLASSES[run.cls].name}</b> Lv${run.level}${run.asc ? ` <small class="ascb">深度${run.asc}</small>` : ''}
-      <div class="xpbar"><i style="width:${(run.xp / need) * 100}%"></i></div><small>EXP ${run.xp}/${need}</small></div><button class="icon-btn" data-act="closeModal">✕</button></div>
+      <div class="sheet-head"><span class="big-ic">${clsSpr(run.cls, 3)}</span><div><b>${CLASSES[run.cls].name}</b> Lv${run.level}${run.asc ? ` <small class="ascb">深度${run.asc}</small>` : ''}
+      <div class="xpbar"><i style="width:${(run.xp / need) * 100}%"></i></div><small>EXP ${run.xp}/${need}</small></div><button class="icon-btn" data-act="closeModal">×</button></div>
       <div class="stat-grid">
         <div>❤️ HP<b>${hp}/${b.maxHp}</b></div><div>💧 MP<b>${b.maxMp}</b></div>
         <div>⚔️ 攻撃<b>${b.atk}</b></div><div>✨ 魔力<b>${b.mag}</b></div>
@@ -263,16 +277,17 @@
     setZone(run.floor);
     renderBattle();
     const boss = B.kind === 'boss';
+    music(boss ? 'boss' : 'battle');
     busy = true;
     lockCmds(true);
     (async () => {
       if (boss) {
         S.play('boss');
         document.querySelector('.battle').classList.add('boss-intro');
-        banner(`${B.enemies[0].icon} ${B.enemies[0].name} が立ちはだかる！`, 'boss');
+        banner(`${B.enemies[0].name} が立ちはだかる！`, 'boss');
         await sleep(1300);
       } else {
-        banner(B.kind === 'elite' ? '強敵が現れた！' : '魔物が現れた！', B.kind === 'elite' ? 'elite' : '');
+        banner(B.kind === 'elite' ? '強敵が あらわれた！' : 'まものが あらわれた！', B.kind === 'elite' ? 'elite' : '');
         await sleep(500);
       }
       busy = false;
@@ -288,7 +303,7 @@
       <div class="field" id="field"><div class="enemies" id="enemies"></div></div>
       <div class="banner-wrap"><div class="banner" id="banner"></div></div>
       <div class="pbox" id="pbox">
-        <div class="prow"><span class="pic">${c.icon}</span><span class="pname">${c.name}<small>Lv${run.level}</small></span><span class="pshield" id="pshield"></span><span class="sts" id="psts"></span></div>
+        <div class="prow"><span class="pic">${clsSpr(run.cls, 2)}</span><span class="pname">${c.name}<small>Lv${run.level}</small></span><span class="pshield" id="pshield"></span><span class="sts" id="psts"></span></div>
         <div id="php"></div><div id="pmp"></div>
       </div>
       <div class="cmds" id="cmds"></div>
@@ -301,17 +316,17 @@
   function buildEnemies() {
     const wrap = $('enemies');
     if (!wrap) return;
-    const n = B.enemies.filter((e) => e.alive).length;
-    wrap.dataset.n = Math.max(1, Math.min(4, B.enemies.length));
+    const n = Math.max(1, Math.min(4, B.enemies.filter((e) => e.alive).length));
+    wrap.dataset.n = n;
+    const px = (e) => (e.boss ? (n > 1 ? 4 : 5) : [0, 6, 5, 4, 3][n]);
     wrap.innerHTML = B.enemies.map((e, i) => `
       <div class="enemy ${e.boss ? 'is-boss' : ''} ${e.elite ? 'is-elite' : ''} ${e.alive ? '' : 'dead gone'}" data-act="target" data-arg="${i}">
         <div class="intent"></div>
-        <div class="sprite"><span>${e.icon}</span></div>
+        <div class="sprite">${P.sprite(e.id, px(e))}</div>
         <div class="ename">${e.name}</div>
         <div class="ebar"><div class="bar hp"><i></i><span></span></div><span class="eshield"></span></div>
         <div class="sts"></div>
       </div>`).join('');
-    void n;
   }
 
   function applySnap(s) {
@@ -327,14 +342,14 @@
       el.querySelector('.bar i').style.width = `${Math.max(0, (e.hp / e.maxHp) * 100)}%`;
       el.querySelector('.bar span').textContent = `${Math.max(0, e.hp)}/${e.maxHp}`;
       const sh = el.querySelector('.eshield');
-      sh.textContent = e.shield > 0 ? `🛡${e.shield}` : '';
+      sh.textContent = e.shield > 0 ? `${e.shield}` : '';
       sh.classList.toggle('on', e.shield > 0);
-      el.querySelector('.sts').innerHTML = stsHtml(e.st);
+      el.querySelector('.sts').innerHTML = P.pix(stsHtml(e.st));
       const it = e.intent;
       const ie = el.querySelector('.intent');
       if (it && e.alive) {
         ie.className = `intent k-${it.kind} ${it.danger ? 'danger' : ''}`;
-        ie.innerHTML = `<span class="ii">${it.icon}${it.icon2 || ''}</span>${it.text ? `<b>${it.text}</b>` : ''}<span class="iname">${esc(it.name)}</span>`;
+        ie.innerHTML = P.pix(`<span class="ii">${it.icon}${it.icon2 || ''}</span>${it.text ? `<b>${it.text}</b>` : ''}<span class="iname">${esc(it.name)}</span>`);
       } else {
         ie.className = 'intent empty';
         ie.innerHTML = '';
@@ -345,9 +360,9 @@
     $('php').innerHTML = bar('hp', p.hp, p.maxHp);
     $('pmp').innerHTML = bar('mp', p.mp, p.maxMp);
     const ps = $('pshield');
-    ps.textContent = p.shield > 0 ? `🛡 ${p.shield}` : '';
+    ps.textContent = p.shield > 0 ? `盾${p.shield}` : '';
     ps.classList.toggle('on', p.shield > 0);
-    $('psts').innerHTML = stsHtml(p.st);
+    $('psts').innerHTML = P.pix(stsHtml(p.st));
     $('pbox').classList.toggle('danger', p.hp <= p.maxHp * 0.25);
     $('turn').textContent = `ターン ${s.turn}`;
   }
@@ -360,14 +375,14 @@
     const btn = (act, arg, icon, name, sub, disabled, tip, cls) =>
       `<button class="cmd ${cls || ''}" data-act="${act}" data-arg="${arg}" ${disabled ? 'disabled' : ''} ${tip ? `data-tip="${esc(tip)}"` : ''}>
         <span class="c-ic">${icon}</span><span class="c-nm">${name}</span>${sub ? `<span class="c-sub">${sub}</span>` : ''}</button>`;
-    let h = btn('attack', '', '⚔️', 'こうげき', 'MP+2', false, '通常攻撃（攻撃×1.0）\nMPが2回復する', 'basic');
+    let h = btn('attack', '', '🗡', 'こうげき', 'MP+2', false, '通常攻撃（攻撃×1.0）\nMPが2回復する', 'basic');
     h += btn('defend', '', '🛡️', 'ぼうぎょ', 'MP+4', false, `シールド${8 + p.def * 3}を得て、MPが4回復する\n（シールドは次の自分のターン開始時に消える）`, 'basic');
     h += btn('items', '', '🎒', 'どうぐ', itemCount ? `${itemCount}個` : (B.kind === 'battle' ? 'にげる' : 'なし'), !itemCount && B.kind !== 'battle', '', 'basic');
     run.skills.forEach((id) => {
       const s = SKILLS[id];
       h += btn('skill', id, s.icon, s.name, `MP ${s.mp}`, p.mp < s.mp, `${s.icon} ${s.name}（MP${s.mp}）\n${s.desc}`, 'skill');
     });
-    cmds.innerHTML = h;
+    cmds.innerHTML = P.pix(h);
     cmds.dataset.n = run.skills.length;
   }
   function lockCmds(v) { const c = $('cmds'); if (c) c.classList.toggle('locked', v); }
@@ -378,8 +393,8 @@
       const it = ITEMS[id];
       return `<button class="li li-btn" data-act="useItem" data-arg="${id}"><span class="li-ic">${it.icon}</span><div><b>${it.name}</b> ×${run.items[id]}<div class="li-d">${it.desc}</div></div><span class="use">使う</span></button>`;
     }).join('') || '<div class="empty">アイテムを持っていない</div>';
-    modal(`<div class="sheet-head"><b>どうぐ</b><button class="icon-btn" data-act="closeModal">✕</button></div>${list}
-      ${B.kind === 'battle' ? '<button class="btn ghost full" data-act="flee">🏃 にげる（50%）</button>' : ''}`, 'sheet');
+    modal(`<div class="sheet-head"><b>どうぐ</b><button class="icon-btn" data-act="closeModal">×</button></div>${list}
+      ${B.kind === 'battle' ? '<button class="btn ghost full" data-act="flee">にげる（50%）</button>' : ''}`, 'sheet');
   }
 
   async function doTurn(action) {
@@ -413,7 +428,7 @@
     const r = el.getBoundingClientRect();
     const d = document.createElement('div');
     d.className = 'float ' + cls;
-    d.textContent = text;
+    d.innerHTML = P.pix(esc(text));
     d.style.left = `${r.left + r.width / 2 + (Math.random() * 36 - 18)}px`;
     d.style.top = `${r.top + Math.min(r.height * 0.35, 40)}px`;
     fxLayer.appendChild(d);
@@ -432,7 +447,7 @@
     const b = $('banner');
     if (!b) return;
     b.className = 'banner ' + (cls || '');
-    b.textContent = text;
+    b.innerHTML = P.pix(esc(text));
     void b.offsetWidth;
     b.classList.add('show');
   }
@@ -449,7 +464,7 @@
             await sleep(260);
           } else {
             const e = B.enemies[ev.who];
-            banner(`${e.icon} ${e.name}${ev.name ? '「' + ev.name + '」' : ''}`, 'e');
+            banner(`${e.name}${ev.name ? '「' + ev.name + '」' : ''}`, 'e');
             const wrap = $('enemies');
             pulse(wrap && wrap.children[ev.who], 'lunge', 450);
             await sleep(380);
@@ -554,7 +569,7 @@
       E.finishRoom(run);
       saveRun();
       B = null;
-      toast('🏃 逃げ出した…');
+      toast('うまく にげきった！');
       return resume();
     }
     if (!b.won) {
@@ -566,7 +581,7 @@
       return gameOver(false);
     }
     S.play('win');
-    banner('勝利！', 'win');
+    banner('VICTORY!', 'win');
     await sleep(700);
     const rw = E.battleRewards(b);
     const finalWin = b.kind === 'boss' && run.floor >= E.MAX_FLOOR;
@@ -589,12 +604,12 @@
     if (rw.relicChoice) lines.push(`<div class="rw"><span>👑</span><b>ボスの秘宝を選べる！</b></div>`);
     show(`
       <div class="center-wrap">
-        <div class="victory-title">${finalWin ? '古竜討伐！' : 'VICTORY'}</div>
+        <div class="victory-title">${finalWin ? 'DRAGON SLAIN' : 'VICTORY'}</div>
         <div class="victory-sub">${b.kind === 'boss' ? '階層の主を打ち倒した！' : b.kind === 'elite' ? '強敵を撃破！' : '魔物を倒した！'}</div>
         <div class="rw-list">${lines.join('')}</div>
         <div class="lv-row">Lv${run.level}<div class="xpbar"><i style="width:${(run.xp / need) * 100}%"></i></div><small>${run.xp}/${need}</small></div>
         <div class="hp-row">${bar('hp', run.hp, run.base.maxHp)}</div>
-        <button class="btn primary big" data-act="${finalWin ? 'ending' : 'next'}">${finalWin ? 'エンディングへ' : 'つぎへ ›'}</button>
+        <button class="btn primary big" data-act="${finalWin ? 'ending' : 'next'}">${finalWin ? 'エンディングへ' : 'つぎへ'}</button>
       </div>`, 'reward');
     if (rw.levels) setTimeout(() => S.play('level'), 500);
   }
@@ -660,13 +675,13 @@
     if (r.type === 'rest') { icon = '🔥'; title = '焚き火'; }
     if (r.type === 'treasure') { icon = '🎁'; title = '宝箱'; }
     show(`${roomHead(icon, title)}<div class="room-text result">${nl2br(r.result)}</div>
-      <div class="opt-col"><button class="btn primary big" data-act="roomDone">つぎへ ›</button></div>`, 'room');
+      <div class="opt-col"><button class="btn primary big" data-act="roomDone">つぎへ</button></div>`, 'room');
   }
 
   function renderTreasure() {
     setZone(run.floor);
     show(`${roomHead('🎁', '宝箱')}<div class="room-text">古びた宝箱がある。</div>
-      <div class="chest-wrap"><button class="chest" data-act="openChest">🎁</button><small>タップして開ける</small></div>`, 'room');
+      <div class="chest-wrap"><button class="chest" data-act="openChest">${P.sprite('chest', 9)}</button><small>タップして開ける</small></div>`, 'room');
   }
 
   function renderRest() {
@@ -676,7 +691,7 @@
       const opts = E.restTrainOptions(run);
       show(`${roomHead('🔥', '焚き火')}<div class="room-text">どの力を鍛える？</div>
         <div class="opt-list">${opts.map((o, i) => optCard(o, i, 'trainPick')).join('')}</div>
-        <div class="opt-col"><button class="btn ghost" data-act="trainBack">← もどる</button></div>`, 'room');
+        <div class="opt-col"><button class="btn ghost" data-act="trainBack">もどる</button></div>`, 'room');
       return;
     }
     show(`${roomHead('🔥', '焚き火')}<div class="room-text">揺らめく炎が心を落ち着かせる。ひと息つこう。</div>
@@ -700,7 +715,7 @@
     }).join('');
     show(`${roomHead('🛒', '旅の商人')}<div class="room-text">「いらっしゃい！ゆっくり見ていきな」</div>
       <div class="shop">${rows}</div>
-      <div class="opt-col"><button class="btn primary" data-act="roomDone">店を出る ›</button></div>`, 'room');
+      <div class="opt-col"><button class="btn primary" data-act="roomDone">店を出る</button></div>`, 'room');
   }
 
   // ───────── ゲームオーバー / クリア
@@ -725,6 +740,7 @@
     saveRun();
     B = null;
     setZone(0);
+    music(won ? 'title' : 'over');
     if (won) S.play('win');
     show(`
       <div class="center-wrap ${won ? 'won' : 'lost'}">
@@ -732,7 +748,7 @@
         <div class="end-title">${won ? '塔を制覇した！' : '力尽きた……'}</div>
         <div class="end-sub">${won ? '古竜ネオドラグは倒れ、塔に光が戻った。\nあなたの名は伝説として語り継がれるだろう。' : `${r.floor}F にて ${CLASSES[r.cls].name} の冒険は終わった。`}</div>
         <div class="end-stats">
-          <div><small>職業</small><b>${CLASSES[r.cls].icon} ${CLASSES[r.cls].name}</b></div>
+          <div><small>職業</small><b>${CLASSES[r.cls].name}</b></div>
           <div><small>到達</small><b>${r.floor}F</b></div>
           <div><small>レベル</small><b>${r.level}</b></div>
           <div><small>撃破数</small><b>${r.kills}</b></div>
@@ -742,7 +758,7 @@
         <div class="souls-get">👻 魂を <b>${souls}</b> 獲得<small>（所持 ${meta.souls}）</small></div>
         ${unlocked ? `<div class="unlock">🔓 深度 ${meta.maxAsc} が解放された！</div>` : ''}
         <div class="opt-col">
-          <button class="btn primary big" data-act="upgrades">✨ 祝福で強化する</button>
+          <button class="btn primary big" data-act="upgrades">祝福で強化する</button>
           <button class="btn" data-act="toTitle">タイトルへ</button>
         </div>
       </div>`, 'end');
@@ -766,42 +782,43 @@
         <button class="price" data-act="buyUp" data-arg="${id}" ${maxed || meta.souls < cost ? 'disabled' : ''}>${maxed ? 'MAX' : `👻${cost}`}</button></div>`;
     }).join('');
     show(`
-      <header class="simple-head"><button class="icon-btn" data-act="toTitle">←</button><h2>祝福</h2><span class="souls">👻 ${meta.souls}</span></header>
+      <header class="simple-head"><button class="icon-btn" data-act="toTitle">◀</button><h2>祝福</h2><span class="souls">👻 ${meta.souls}</span></header>
       <p class="hint">冒険で得た「魂」を捧げ、次の挑戦を有利にする。効果は永続。</p>
       <div class="shop">${rows}</div>
-      <div class="opt-col"><button class="btn primary big" data-act="newGame">⚔️ 新しく挑む</button></div>`, 'upgrades');
+      <div class="opt-col"><button class="btn primary big" data-act="newGame">あたらしく挑む</button></div>`, 'upgrades');
   }
 
   // ───────── ヘルプ / 設定
   function openHelp() {
-    modal(`<div class="sheet-head"><b>📖 遊び方</b><button class="icon-btn" data-act="closeModal">✕</button></div>
+    modal(`<div class="sheet-head"><b>遊び方</b><button class="icon-btn" data-act="closeModal">×</button></div>
       <div class="help">
-        <h3>🗼 目的</h3><p>全15階の塔を登り、頂上の古竜を倒せ。5F・10F・15Fにはボスが待つ。</p>
-        <h3>🧭 進路</h3><p>各階で進む部屋を選ぶ。⚔️戦闘・💀強敵・❓イベント・🎁宝箱・🛒商人・🔥焚き火。</p>
-        <h3>⚔️ 戦闘</h3><p>敵の頭上には<b>次の行動</b>が表示される。⚔️の数字は予想ダメージ。☄️や⚡溜めは大技の合図。<b>ぼうぎょ</b>や防御スキルでシールドを張って耐えよう。</p>
+        <h3>目的</h3><p>全15階の塔を登り、頂上の古竜を倒せ。5F・10F・15Fにはボスが待つ。</p>
+        <h3>進路</h3><p>各階で進む部屋を選ぶ。⚔️戦闘・💀強敵・❓イベント・🎁宝箱・🛒商人・🔥焚き火。</p>
+        <h3>戦闘</h3><p>敵の頭上には<b>次の行動</b>が表示される。⚔️の数字は予想ダメージ。☄️や⚡溜めは大技の合図。<b>ぼうぎょ</b>や防御スキルでシールドを張って耐えよう。</p>
         <p>シールドは次の自分のターンまで有効。<b>MPは毎ターン+3</b>、こうげきで+2、ぼうぎょで+4回復。MPは戦闘ごとに全快するが、<b>HPは持ち越し</b>。</p>
         <p>敵が複数いるときは、敵をタップして狙いを変更できる。スキルボタンを<b>長押し</b>で説明を表示。</p>
-        <h3>🆙 成長</h3><p>レベルアップのたびに新スキルか能力強化を選ぶ。強敵やボスはレリック（永続パッシブ）を落とす。</p>
-        <h3>👻 周回</h3><p>倒れても「魂」が手に入る。祝福で永続強化して再挑戦しよう。制覇すると敵が強くなる「深度」が解放される。</p>
+        <h3>成長</h3><p>レベルアップのたびに新スキルか能力強化を選ぶ。強敵やボスはレリック（永続パッシブ）を落とす。</p>
+        <h3>周回</h3><p>倒れても「魂」が手に入る。祝福で永続強化して再挑戦しよう。制覇すると敵が強くなる「深度」が解放される。</p>
         <h3>状態異常</h3>${Object.keys(STATUS).map((k) => `<p class="sl">${STATUS[k].icon} <b>${STATUS[k].name}</b>：${STATUS[k].desc}</p>`).join('')}
       </div>`, 'sheet');
   }
 
   function openSettings(inRun) {
-    modal(`<div class="sheet-head"><b>⚙️ ${inRun ? 'メニュー' : '設定・記録'}</b><button class="icon-btn" data-act="closeModal">✕</button></div>
-      <div class="set-row"><span>🔊 効果音</span><button class="toggle ${meta.settings.sound ? 'on' : ''}" data-act="toggleSound">${meta.settings.sound ? 'ON' : 'OFF'}</button></div>
-      <div class="set-row"><span>⏩ 戦闘速度</span><div class="seg">${[1, 1.5, 2].map((v) => `<button class="${meta.settings.speed === v ? 'on' : ''}" data-act="setSpeed" data-arg="${v}">×${v}</button>`).join('')}</div></div>
+    modal(`<div class="sheet-head"><b>${inRun ? 'メニュー' : '設定・記録'}</b><button class="icon-btn" data-act="closeModal">×</button></div>
+      <div class="set-row"><span>効果音</span><button class="toggle ${meta.settings.sound ? 'on' : ''}" data-act="toggleSound">${meta.settings.sound ? 'ON' : 'OFF'}</button></div>
+      <div class="set-row"><span>BGM</span><button class="toggle ${meta.settings.bgm ? 'on' : ''}" data-act="toggleBgm">${meta.settings.bgm ? 'ON' : 'OFF'}</button></div>
+      <div class="set-row"><span>戦闘速度</span><div class="seg">${[1, 1.5, 2].map((v) => `<button class="${meta.settings.speed === v ? 'on' : ''}" data-act="setSpeed" data-arg="${v}">×${v}</button>`).join('')}</div></div>
       ${inRun ? `
-        <button class="btn full" data-act="help">📖 遊び方</button>
-        <button class="btn full" data-act="saveQuit">💾 中断してタイトルへ</button>
-        <button class="btn danger full" data-act="giveUp">🏳️ 冒険をあきらめる</button>` : `
+        <button class="btn full" data-act="help">遊び方</button>
+        <button class="btn full" data-act="saveQuit">中断してタイトルへ</button>
+        <button class="btn danger full" data-act="giveUp">冒険をあきらめる</button>` : `
         <div class="rec-grid">
           <div><small>挑戦回数</small><b>${meta.runs}</b></div><div><small>制覇回数</small><b>${meta.clears}</b></div>
           <div><small>最高到達</small><b>${meta.best}F</b></div><div><small>累計撃破</small><b>${meta.kills || 0}</b></div>
           <div><small>解放深度</small><b>${meta.maxAsc}</b></div><div><small>所持魂</small><b>${meta.souls}</b></div>
         </div>
-        <button class="btn danger full" data-act="resetAll">🗑️ 全データを消去</button>`}
-      <p class="ver">NEO QUEST v1.0</p>`, 'sheet');
+        <button class="btn danger full" data-act="resetAll">全データを消去</button>`}
+      <p class="ver">NEO QUEST v2.0</p>`, 'sheet');
   }
 
   // ───────── アクション
@@ -853,6 +870,13 @@
     toggleSound() {
       meta.settings.sound = !meta.settings.sound;
       S.setEnabled(meta.settings.sound);
+      saveMeta();
+      S.play('tap');
+      openSettings(!!run && !document.querySelector('.title'));
+    },
+    toggleBgm() {
+      meta.settings.bgm = !meta.settings.bgm;
+      if (M) M.setEnabled(meta.settings.bgm);
       saveMeta();
       S.play('tap');
       openSettings(!!run && !document.querySelector('.title'));
@@ -954,7 +978,7 @@
       saveRun();
       S.play('open');
       const c = document.querySelector('.chest');
-      if (c) { c.classList.add('opening'); c.textContent = '✨'; }
+      if (c) { c.classList.add('opening'); c.innerHTML = P.sprite('sparkle', 9); }
       setTimeout(renderRoomResult, 650);
     },
     restHeal() {
@@ -992,6 +1016,7 @@
   let lpStart = null;
   document.addEventListener('pointerdown', (e) => {
     S.init();
+    if (M) M.init();
     lpFired = false;
     const el = e.target.closest('[data-tip]');
     if (!el) return;
@@ -1033,7 +1058,8 @@
     });
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { saveRun(); saveMeta(); }
+    if (document.visibilityState === 'hidden') { saveRun(); saveMeta(); if (M) M.pause(); }
+    else if (M) M.resume();
   });
 
   renderTitle();

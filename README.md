@@ -1,6 +1,7 @@
 # ネオクエスト ― 深淵の塔 ―
 
-iPhone向けのローグライトRPG（PWA）。ビルド不要の静的ファイルのみで動きます。
+iPhone向けのドット絵ローグライトRPG（PWA）。ビルド不要の静的ファイルのみで動きます。
+フォントは Google Fonts の DotGothic16 / Press Start 2P（初回読み込み後はオフラインでもキャッシュから表示）。
 
 ## 遊び方の概要
 - 全15階の塔を登る。5F / 10F / 15F にボス
@@ -16,7 +17,9 @@ iPhone向けのローグライトRPG（PWA）。ビルド不要の静的ファ�
 | `js/data.js` | 職業・スキル・敵・レリック等のデータ |
 | `js/engine.js` | ゲームロジック（DOM非依存） |
 | `js/game.js` | 画面描画・演出・入力 |
+| `js/pixel.js` | ドット絵スプライト・背景・ウィンドウ枠（文字列データからcanvasで生成） |
 | `js/sfx.js` | 効果音（WebAudioで合成） |
+| `js/bgm.js` | BGM（チップチューン・シーケンサ） |
 | `sw.js` | オフライン用 Service Worker |
 
 ## iPhoneで遊ぶには
@@ -34,4 +37,4 @@ python -m http.server 8000
 iPhoneのSafariで `http://<PCのIPアドレス>:8000` を開く（HTTPのためオフライン機能は無効）。
 
 ## 更新時の注意
-ファイルを変更したら `sw.js` の `CACHE` 名（例: `neoquest-v1` → `v2`）を上げると、端末側のキャッシュが更新されます。
+ファイルを変更したら `sw.js` の `CACHE` 名（例: `neoquest-v2` → `v3`）を上げると、端末側のキャッシュが更新されます。

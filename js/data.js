@@ -103,11 +103,11 @@
   };
 
   const ITEMS = {
-    potion:   { name: 'ポーション', icon: '🧪', price: 30, desc: 'HPを最大値の40%回復' },
+    potion:   { name: 'ポーション', icon: '🍶', price: 30, desc: 'HPを最大値の40%回復' },
     ether:    { name: 'エーテル', icon: '💧', price: 25, desc: 'MPを20回復' },
     bomb:     { name: '爆弾', icon: '💣', price: 40, desc: '敵全体に20＋階層×2ダメージ' },
     antidote: { name: '万能薬', icon: '🌿', price: 25, desc: '状態異常を全て解除しHP+10' },
-    elixir:   { name: 'エリクサー', icon: '✨', price: 95, desc: 'HPとMPを全回復' },
+    elixir:   { name: 'エリクサー', icon: '🍾', price: 95, desc: 'HPとMPを全回復' },
   };
 
   /*
@@ -207,7 +207,7 @@
     hp:     { name: '生命の祝福', icon: '❤️', desc: '初期最大HP+8', max: 5, cost: 15 },
     power:  { name: '力の祝福', icon: '💪', desc: '初期攻撃力・魔力+1', max: 3, cost: 30 },
     gold:   { name: '富の祝福', icon: '💰', desc: '初期ゴールド+25', max: 4, cost: 12 },
-    potion: { name: '薬草の祝福', icon: '🧪', desc: '初期ポーション+1', max: 2, cost: 25 },
+    potion: { name: '薬草の祝福', icon: '🍶', desc: '初期ポーション+1', max: 2, cost: 25 },
     xp:     { name: '知恵の祝福', icon: '📘', desc: '獲得EXP+10%', max: 3, cost: 20 },
     relic:  { name: '遺物の祝福', icon: '🏺', desc: 'ランダムなレリックを1つ持って開始', max: 1, cost: 80 },
   };
